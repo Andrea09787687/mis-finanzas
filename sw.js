@@ -1,7 +1,7 @@
 /* Service worker: la app funciona sin internet. Sube CACHE si cambias archivos. */
-const CACHE = 'finanzas-cota-v3';
+const CACHE = 'finanzas-cota-v4';
 const ASSETS = [
-  './', './index.html', './styles.css', './db.js', './calc.js', './app.js', './manifest.webmanifest',
+  './', './index.html', './styles.css', './db.js', './calc.js', './app.js', './sync.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'
 ];
 const CDN = ['https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];

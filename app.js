@@ -122,7 +122,7 @@ async function applyRecurringSalary() {
     if (date > today) continue;
     const p = Calc.periodFor(S, m);
     if (!p.salary) continue;
-    await save('incomes', { id: uid(), desc: 'Salario', amount: p.salary, date, category: 'Salario', notes: 'Ingreso recurrente automático', recurringKey: key });
+    await save('incomes', { id: key, desc: 'Salario', amount: p.salary, date, category: 'Salario', notes: 'Ingreso recurrente automático', recurringKey: key });
   }
 }
 
@@ -280,6 +280,7 @@ function renderDashboard() {
   const sums = months.map(m => Calc.monthSummary(S, m));
 
   return `
+  ${typeof Sync !== 'undefined' && !Sync.session() ? `<div class="alert warn">☁️ <div><b>Tus datos solo están en este dispositivo.</b> <a href="#ajustes">Inicia sesión en la nube</a> para verlos y registrarlos igual en el celular y en el computador.</div></div>` : ''}
   ${needBackup ? `<div class="alert info">💾 <div>${lastB ? 'Hace más de un mes que no haces una copia de seguridad.' : 'Aún no has hecho una copia de seguridad.'} <a href="#ajustes">Descárgala aquí</a> para no perder tu información.</div></div>` : ''}
   <div class="card hero">
     <h2>🧭 ¿Cómo voy este mes?</h2>
@@ -879,6 +880,18 @@ function renderAjustes() {
         <small>Los cambios aplican desde el mes actual en adelante; los meses anteriores conservan sus valores. Los presupuestos por categoría se cambian en <a href="#presupuestos">Presupuestos</a>.</small>
       </form>
     </div>
+    <div class="card cloud-card" style="grid-column:1/-1"><h3>☁️ Sincronización en la nube</h3>
+      ${Sync.session() ? `<p id="syncInfo" class="muted" style="margin-top:0">${Sync.statusHTML()}</p>
+        <div class="btn-row"><button class="btn primary" data-act="sync-now">Sincronizar ahora</button><button class="btn" data-act="sync-out">Cerrar sesión</button></div>`
+      : `<p class="muted" style="margin-top:0">Inicia sesión con tu correo y una contraseña. Usa <b>la misma cuenta</b> en el celular y en el computador y tus datos se mantienen iguales en ambos.
+        El primer dispositivo con el que entres sube sus datos a la nube; los demás los descargan.</p>
+        <form class="form" id="authForm" style="max-width:460px">
+          <label class="f">Correo<input name="email" type="email" autocomplete="username" required placeholder="tucorreo@gmail.com"></label>
+          <label class="f">Contraseña (mínimo 6 caracteres)<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
+          <div class="alert bad" id="authErr" hidden></div>
+          <div class="btn-row"><button class="btn primary" type="submit" name="mode" value="in">Iniciar sesión</button><button class="btn" type="submit" name="mode" value="up">Crear cuenta</button></div>
+        </form>`}
+    </div>
     <div class="card"><h3>💾 Copias de seguridad</h3>
       <p class="muted" style="margin-top:0">Tus datos se guardan en este dispositivo. Descarga una copia con frecuencia y guárdala en Drive o en tu correo.</p>
       <div class="btn-row"><button class="btn primary" data-act="backup">Descargar copia (.json)</button>
@@ -900,6 +913,20 @@ function renderAjustes() {
   </div>`;
 }
 VIEWS.ajustes.after = () => {
+  const af = document.getElementById('authForm');
+  if (af) af.addEventListener('submit', async e => {
+    e.preventDefault();
+    const mode = e.submitter && e.submitter.value, err = document.getElementById('authErr'); err.hidden = true;
+    const email = af.email.value.trim(), pw = af.password.value;
+    if (mode === 'in' || mode === 'up') {
+      if (S.expenses.length + S.incomes.length > 1 && !await confirmBox('Si tu cuenta ya tiene datos en la nube, este dispositivo los descargará y reemplazará lo que tiene ahora. Si la nube está vacía, se subirán los datos de este dispositivo. ¿Continuar?', 'Continuar')) return;
+    }
+    af.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      if (mode === 'up') await Sync.signUp(email, pw); else await Sync.signIn(email, pw);
+      toast('☁️ Sesión iniciada. Tus datos se sincronizan automáticamente.', 4000); render();
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; af.querySelectorAll('button').forEach(b => b.disabled = false); }
+  });
   bindMoneyInputs(document.getElementById('setForm'));
   document.getElementById('setForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -1141,6 +1168,8 @@ const ACTIONS = {
     await setSetting('lastBackup', new Date().toISOString()); toast('Copia descargada'); render();
   },
   'export-csv': () => exportCSV(),
+  'sync-now': async () => { await Sync.run(true); toast(Sync.state === 'ok' ? '☁️ Todo sincronizado' : 'Se sincronizará al tener conexión'); },
+  'sync-out': async () => { if (await confirmBox('¿Cerrar sesión en este dispositivo? Tus datos seguirán guardados aquí y en la nube.', 'Cerrar sesión')) { Sync.signOut(); render(); } },
   'export-xlsx': () => exportXLSX(),
   wipe: async () => {
     openModal('Borrar todo', `<p>Escribe <b>BORRAR</b> para confirmar. Esta acción no se puede deshacer.</p>
@@ -1193,7 +1222,9 @@ async function boot() {
   await ensurePeriods();
   await applyRecurringSalary();
   render();
+  if (!syncStarted && typeof Sync !== 'undefined') { syncStarted = true; Sync.init(); }
 }
+let syncStarted = false;
 
 function setupChrome() {
   buildNav();
@@ -1201,6 +1232,7 @@ function setupChrome() {
   sel.addEventListener('change', () => { if (sel.value) { month = sel.value; render(); } });
   document.getElementById('prevMonth').onclick = () => { month = Calc.shiftMonth(month, -1); render(); };
   document.getElementById('nextMonth').onclick = () => { month = Calc.shiftMonth(month, 1); render(); };
+  document.getElementById('cloudBtn').onclick = () => go('ajustes');
   document.getElementById('menuBtn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
   document.getElementById('bottomNav').addEventListener('click', e => {
     if (e.target.closest('#moreBtn')) { e.preventDefault(); document.getElementById('sidebar').classList.toggle('open'); }

@@ -255,3 +255,11 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:60
   .qtile .qi{font-size:17px}
   .qbar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:6;background:rgba(255,240,243,.85);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);padding:10px;margin:14px -6px 0;border-radius:16px;box-shadow:0 -6px 20px rgba(150,35,55,.10)}
 }
+
+.cloud{position:relative}
+.cloud[data-state=ok]::after,.cloud[data-state=pending]::after,.cloud[data-state=error]::after,.cloud[data-state=off]::after{content:"";position:absolute;right:4px;bottom:5px;width:8px;height:8px;border-radius:50%;border:2px solid #fff}
+.cloud[data-state=ok]::after{background:#2e8b57}
+.cloud[data-state=pending]::after{background:#e0892b}
+.cloud[data-state=error]::after,.cloud[data-state=off]::after{background:#cf4256}
+.cloud[data-state=busy]{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
