@@ -1,5 +1,5 @@
 /* Service worker: la app funciona sin internet. Sube CACHE si cambias archivos. */
-const CACHE = 'finanzas-cota-v2';
+const CACHE = 'finanzas-cota-v3';
 const ASSETS = [
   './', './index.html', './styles.css', './db.js', './calc.js', './app.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   }
   if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(res => {
+    fetch(e.request, { cache: 'no-cache' }).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return res;

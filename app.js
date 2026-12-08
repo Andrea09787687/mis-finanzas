@@ -184,6 +184,14 @@ function feat(label, icon, value, p, left, right, href, calm) {
   return `<a class="card feat" href="#${href}"><div class="bubble"></div>${ring(p, calm)}<div class="label"><span class="ico-b" style="--accent:#cf4256">${icon}</span>${esc(label)}</div>
     <div class="value">${money(value)}</div>${progress(p, calm ? '' : p > 100 ? 'bad' : p >= Number(S.settings.alertPct || 80) ? 'warn' : '')}<div class="sub"><span>${left}</span><span>${right}</span></div></a>`;
 }
+function featTrio(s, compact) {
+  return `  <div class="grid feature${compact ? ' compact' : ''}">
+    ${feat('Salario mensual', '💼', s.salary, s.salary ? s.income / s.salary * 100 : 0, `Recibido: ${fmt(s.income)}`, s.income >= s.salary ? '✅ Completo' : `Falta ${fmt(s.salary - s.income)}`, 'ingresos', true)}
+    ${feat('Gastos presupuestados', '📊', s.budgetTotal, s.salary ? s.budgetTotal / s.salary * 100 : 0, `${s.salary ? Math.round(s.budgetTotal / s.salary * 100) : 0}% del salario`, `Sin asignar: ${fmt(s.unassigned)}`, 'presupuestos')}
+    ${feat('Gastos realizados', '💸', s.spent, s.budgetTotal ? s.spent / s.budgetTotal * 100 : 0, `${s.budgetTotal ? Math.round(s.spent / s.budgetTotal * 100) : 0}% del presupuesto`, s.budgetDiff >= 0 ? `Te quedan ${fmt(s.budgetDiff)}` : `Excedido ${fmt(-s.budgetDiff)}`, 'gastos')}
+  </div>
+`;
+}
 function animateNumbers() {
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('[data-ring]').forEach(el => requestAnimationFrame(() => requestAnimationFrame(() => el.style.strokeDashoffset = el.dataset.ring)));
@@ -284,11 +292,7 @@ function renderDashboard() {
     </div>
   </div>
 
-  <div class="grid feature">
-    ${feat('Salario mensual', '💼', s.salary, s.salary ? s.income / s.salary * 100 : 0, `Recibido: ${fmt(s.income)}`, s.income >= s.salary ? '✅ Completo' : `Falta ${fmt(s.salary - s.income)}`, 'ingresos', true)}
-    ${feat('Gastos presupuestados', '📊', s.budgetTotal, s.salary ? s.budgetTotal / s.salary * 100 : 0, `${s.salary ? Math.round(s.budgetTotal / s.salary * 100) : 0}% del salario`, `Sin asignar: ${fmt(s.unassigned)}`, 'presupuestos')}
-    ${feat('Gastos realizados', '💸', s.spent, s.budgetTotal ? s.spent / s.budgetTotal * 100 : 0, `${s.budgetTotal ? Math.round(s.spent / s.budgetTotal * 100) : 0}% del presupuesto`, s.budgetDiff >= 0 ? `Te quedan ${fmt(s.budgetDiff)}` : `Excedido ${fmt(-s.budgetDiff)}`, 'gastos')}
-  </div>
+  ${featTrio(s)}
   <div class="grid kpis section">
     ${kpi('Dinero disponible', `<span class="${s.available < 0 ? 'neg' : ''}">${money(s.available)}</span>`, `Saldo acumulado: ${fmt(acc)}`, '#2e8b57', '👛', 'comovoy')}
     ${kpi('Destinado al carro', money(s.carAssigned), `Abonado este mes: ${fmt(s.carPaidMonth)}`, 'var(--car)', '🚗', 'carro')}
@@ -382,7 +386,25 @@ function renderGastos() {
   const total = Calc.sum(list);
   const byCat = cats.map(c => ({ c, t: Calc.sum(list.filter(e => e.categoryId === c.id)), n: list.filter(e => e.categoryId === c.id).length })).filter(x => x.n);
 
+  const sm = Calc.monthSummary(S, month);
   return `
+  ${featTrio(sm, true)}
+  <div class="card quick section">
+    <div class="section-head" style="margin-bottom:6px"><h3 style="margin:0">⚡ Registro rápido</h3><span class="chip" id="qTotal">Total: ${fmt(0)}</span></div>
+    <p class="muted" style="margin:0 0 12px;font-size:13px">Toca una categoría y escribe solo el monto. Puedes llenar varias y guardarlas todas juntas.</p>
+    <div class="qgrid">${sm.byCategory.slice().sort((a, b) => a.cat.order - b.cat.order).map(x => `
+      <label class="qtile ${gf.cat === x.cat.id ? 'sel' : ''}" style="--c:${x.cat.color}">
+        <span class="qi">${x.cat.icon}</span><span class="qn">${esc(x.cat.name)}</span>
+        <small class="${x.budget && x.spent > x.budget ? 'neg' : ''}">${x.budget ? `Quedan ${fmt(x.balance)}` : `Gastado ${fmt(x.spent)}`}</small>
+        <input data-qcat="${x.cat.id}" data-money inputmode="numeric" autocomplete="off" placeholder="$ 0" aria-label="Monto ${esc(x.cat.name)}">
+      </label>`).join('')}</div>
+    <div class="qbar">
+      <input type="date" id="qDate" value="${defaultDate()}" aria-label="Fecha">
+      <select id="qMethod" aria-label="Método de pago">${PAY_METHODS.map(m => `<option>${m}</option>`).join('')}</select>
+      <button class="btn primary" data-act="quick-save">Guardar gastos</button>
+    </div>
+  </div>
+  <div class="section-head section"><h2 style="margin:0">Movimientos</h2></div>
   <div class="section-head"><div class="btn-row"><span class="chip info">${list.length} movimiento(s)</span><span class="chip bad">Total: ${fmt(total)}</span></div>
     <button class="btn primary" data-act="new-expense">+ Agregar gasto</button></div>
   <div class="filters card" style="padding:12px">
@@ -412,6 +434,14 @@ VIEWS.gastos.after = () => {
     if (id === 'fQ') { const q = document.getElementById('fQ'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} }
   });
   bind('fCat', 'cat'); bind('fFrom', 'from'); bind('fTo', 'to'); bind('fQ', 'q');
+  const q = document.querySelector('.quick'); bindMoneyInputs(q);
+  const upd = () => {
+    let t = 0; q.querySelectorAll('[data-qcat]').forEach(i => { const v = parseMoney(i.value); t += v; i.closest('.qtile').classList.toggle('filled', v > 0); });
+    document.getElementById('qTotal').textContent = `Total: ${fmt(t)}`;
+  };
+  q.addEventListener('input', upd);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.qcat !== undefined) { e.preventDefault(); ACTIONS['quick-save'](); } });
+  if (gf.cat) { const i = q.querySelector(`[data-qcat="${gf.cat}"]`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
 };
 
 function expenseForm(e) {
@@ -1029,6 +1059,19 @@ function openForm({ title, fields, values = {}, onSubmit, onInput, onDelete, sub
 const ACTIONS = {
   close: () => closeModal(),
   'new-expense': () => expenseForm(),
+  'quick-save': async () => {
+    const inputs = [...document.querySelectorAll('[data-qcat]')].filter(i => parseMoney(i.value) > 0);
+    if (!inputs.length) return toast('Escribe el monto en al menos una categoría');
+    const date = document.getElementById('qDate').value || defaultDate(), method = document.getElementById('qMethod').value;
+    for (const i of inputs) {
+      const c = catById(i.dataset.qcat);
+      await save('expenses', { id: uid(), desc: c.name, amount: parseMoney(i.value), categoryId: c.id, date, type: c.defaultType || 'variable', method, notes: 'Registro rápido', createdAt: new Date().toISOString() });
+    }
+    const sm = Calc.monthSummary(S, date.slice(0, 7));
+    const alerts = sm.byCategory.filter(x => inputs.some(i => i.dataset.qcat === x.cat.id) && budgetState(x.spent, x.budget).cls).map(x => x.cat.name);
+    render();
+    toast(`✅ ${inputs.length} gasto(s) guardado(s). Disponible: ${fmt(sm.available)}${alerts.length ? ` · ⚠️ Revisa: ${alerts.join(', ')}` : ''}`, 4500);
+  },
   'edit-expense': id => expenseForm(S.expenses.find(x => x.id === id)),
   'del-expense': async id => { if (await confirmBox('¿Eliminar este gasto?')) { await remove('expenses', id); toast('Gasto eliminado'); render(); } },
   'new-income': () => incomeForm(),

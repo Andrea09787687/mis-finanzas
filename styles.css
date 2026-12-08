@@ -223,3 +223,35 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:60
 @media (min-width: 861px){ .hide-desktop{display:none} }
 
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* Registro rápido */
+.quick{background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(255,228,232,.6))}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.qtile{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:16px;background:rgba(255,255,255,.7);border:1.5px solid rgba(255,255,255,.9);cursor:text;transition:transform .15s,border-color .2s,box-shadow .2s;position:relative}
+.qtile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(150,35,55,.12)}
+.qtile:focus-within{border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 18%,transparent)}
+.qtile.sel{border-color:var(--c)}
+.qtile.filled{background:color-mix(in srgb,var(--c) 12%,white);border-color:var(--c)}
+.qtile.filled::after{content:"✓";position:absolute;right:10px;top:8px;color:var(--c);font-weight:800}
+.qtile .qi{font-size:20px}
+.qtile .qn{font-weight:650;font-size:13.5px;line-height:1.2}
+.qtile small{font-size:11.5px}
+.qtile input{border:0;border-bottom:2px solid var(--line);background:transparent;padding:6px 0 2px;font-size:18px;font-weight:700;width:100%;outline:none;font-variant-numeric:tabular-nums}
+.qtile input:focus{border-bottom-color:var(--c)}
+.qbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.qbar input,.qbar select{border:1px solid var(--line);background:rgba(255,255,255,.8);border-radius:10px;padding:10px 12px;font-size:15px}
+.qbar .btn{margin-left:auto;padding:11px 18px}
+@media (max-width:860px){.qgrid{grid-template-columns:1fr 1fr;gap:8px}.qbar > *{flex:1}.qbar .btn{width:100%;flex-basis:100%}}
+
+.feature.compact{grid-template-columns:repeat(3,1fr);gap:8px;margin-top:0}
+.feature.compact .feat{padding:12px}
+.feature.compact .ring,.feature.compact .sub,.feature.compact .bubble{display:none}
+.feature.compact .feat .value{font-size:20px;margin:6px 0}
+.feature.compact .label{font-size:11.5px;gap:5px}
+.feature.compact .ico-b{width:22px;height:22px;font-size:12px}
+@media (max-width:860px){.feature.compact .feat .value{font-size:14.5px}.feature.compact .label{font-size:10.5px}.feature.compact .ico-b{display:none}}
+@media (max-width:860px){
+  .qtile{padding:10px}
+  .qtile .qi{font-size:17px}
+  .qbar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:6;background:rgba(255,240,243,.85);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);padding:10px;margin:14px -6px 0;border-radius:16px;box-shadow:0 -6px 20px rgba(150,35,55,.10)}
+}
