@@ -1,5 +1,5 @@
 /* Service worker: la app funciona sin internet. Sube CACHE si cambias archivos. */
-const CACHE = 'finanzas-cota-v1';
+const CACHE = 'finanzas-cota-v2';
 const ASSETS = [
   './', './index.html', './styles.css', './db.js', './calc.js', './app.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'

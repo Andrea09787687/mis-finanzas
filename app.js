@@ -34,7 +34,7 @@ const pctTxt = p => p === Infinity ? 'sin presupuesto' : `${Math.round(p)}%`;
 const catById = id => S.categories.find(c => c.id === id);
 const PAY_METHODS = ['Efectivo', 'Transferencia', 'Tarjeta débito', 'Tarjeta crédito', 'Otro'];
 const INCOME_CATS = ['Salario', 'Pago de deuda', 'Ingreso adicional', 'Bonificación', 'Otros'];
-const PALETTE = ['#2f8072', '#c9822b', '#4a6fb5', '#7a5bb5', '#d06a8c', '#3c9bb5', '#8aa83a', '#d9534f', '#e0a72e', '#5b7a8c', '#a0785a', '#8f8f8f'];
+const PALETTE = ['#c0394d', '#e07a5f', '#d4a017', '#8e1f33', '#e8899a', '#b5651d', '#9c6b98', '#f2a48c', '#6d3a4a', '#d9776b', '#a0785a', '#8f7f82'];
 
 /* ---------- Persistencia ---------- */
 async function loadAll() {
@@ -162,13 +162,39 @@ function render() {
   el.innerHTML = VIEWS[view].r();
   if (VIEWS[view].after) VIEWS[view].after();
   drawPendingCharts();
+  animateNumbers();
   document.getElementById('sidebar').classList.remove('open');
 }
 
 /* ---------- Componentes ---------- */
-function kpi(label, value, sub = '', accent = 'var(--primary)', icon = '') {
-  return `<div class="card kpi" style="--accent:${accent}"><div class="label">${icon} ${esc(label)}</div>
-    <div class="value">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+function kpi(label, value, sub = '', accent = 'var(--primary)', icon = '', href = '') {
+  const tag = href ? 'a' : 'div';
+  return `<${tag} class="card kpi" style="--accent:${accent}"${href ? ` href="#${href}"` : ''}><div class="label">${icon ? `<span class="ico-b">${icon}</span>` : ''} ${esc(label)}</div>
+    <div class="value">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}${href ? '<span class="go">›</span>' : ''}</${tag}>`;
+}
+/** Cifra animada: se cuenta desde 0 al mostrarse. */
+const money = n => `<span data-count="${Math.round(Number(n) || 0)}">${fmt(n)}</span>`;
+function ring(p, calm) {
+  const v = Math.max(0, Math.min(100, p || 0)), r = 22, c = 2 * Math.PI * r;
+  const col = calm ? '#cf4256' : p > 100 ? '#7a1626' : p >= Number(S.settings.alertPct || 80) ? '#e0892b' : '#cf4256';
+  return `<div class="ring"><svg width="54" height="54"><circle cx="27" cy="27" r="${r}" fill="none" stroke="rgba(176,48,63,.12)" stroke-width="6"/>
+    <circle cx="27" cy="27" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-ring="${c * (1 - v / 100)}" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)"/></svg><b>${Math.round(p || 0)}%</b></div>`;
+}
+function feat(label, icon, value, p, left, right, href, calm) {
+  return `<a class="card feat" href="#${href}"><div class="bubble"></div>${ring(p, calm)}<div class="label"><span class="ico-b" style="--accent:#cf4256">${icon}</span>${esc(label)}</div>
+    <div class="value">${money(value)}</div>${progress(p, calm ? '' : p > 100 ? 'bad' : p >= Number(S.settings.alertPct || 80) ? 'warn' : '')}<div class="sub"><span>${left}</span><span>${right}</span></div></a>`;
+}
+function animateNumbers() {
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('[data-ring]').forEach(el => requestAnimationFrame(() => requestAnimationFrame(() => el.style.strokeDashoffset = el.dataset.ring)));
+  if (reduce) return;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const end = Number(el.dataset.count); if (!end) return;
+    const t0 = performance.now(), dur = 900;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(end * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
 }
 function progress(p, cls = '') {
   const w = p === Infinity ? 100 : Math.max(0, Math.min(100, p));
@@ -192,7 +218,7 @@ const shortMoney = v => Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1).replace('.
 function drawPendingCharts() {
   if (typeof Chart === 'undefined') { pendingCharts = []; return; }
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  Chart.defaults.color = '#66756f';
+  Chart.defaults.color = '#8a646b';
   for (const [id, cfg] of pendingCharts) {
     const el = document.getElementById(id); if (!el) continue;
     cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, animation: { duration: 350 } }, cfg.options || {});
@@ -202,7 +228,7 @@ function drawPendingCharts() {
     }, cfg.options.plugins || {});
     if (cfg.type !== 'doughnut') {
       cfg.options.scales = Object.assign({
-        y: { beginAtZero: true, ticks: { callback: shortMoney }, grid: { color: '#eef1ef' } },
+        y: { beginAtZero: true, suggestedMax: 100000, ticks: { callback: shortMoney }, grid: { color: 'rgba(176,48,63,.08)' } },
         x: { grid: { display: false } }
       }, cfg.options.scales || {});
     }
@@ -258,16 +284,18 @@ function renderDashboard() {
     </div>
   </div>
 
+  <div class="grid feature">
+    ${feat('Salario mensual', '💼', s.salary, s.salary ? s.income / s.salary * 100 : 0, `Recibido: ${fmt(s.income)}`, s.income >= s.salary ? '✅ Completo' : `Falta ${fmt(s.salary - s.income)}`, 'ingresos', true)}
+    ${feat('Gastos presupuestados', '📊', s.budgetTotal, s.salary ? s.budgetTotal / s.salary * 100 : 0, `${s.salary ? Math.round(s.budgetTotal / s.salary * 100) : 0}% del salario`, `Sin asignar: ${fmt(s.unassigned)}`, 'presupuestos')}
+    ${feat('Gastos realizados', '💸', s.spent, s.budgetTotal ? s.spent / s.budgetTotal * 100 : 0, `${s.budgetTotal ? Math.round(s.spent / s.budgetTotal * 100) : 0}% del presupuesto`, s.budgetDiff >= 0 ? `Te quedan ${fmt(s.budgetDiff)}` : `Excedido ${fmt(-s.budgetDiff)}`, 'gastos')}
+  </div>
   <div class="grid kpis section">
-    ${kpi('Salario mensual', fmt(s.salary), `Ingresos recibidos: ${fmt(s.income)}`, 'var(--primary)', '💼')}
-    ${kpi('Gastos presupuestados', fmt(s.budgetTotal), `Sin asignar: ${fmt(s.unassigned)}`, 'var(--info)', '📊')}
-    ${kpi('Gastos realizados', fmt(s.spent), s.budgetTotal ? `${Math.round(s.spent / s.budgetTotal * 100)}% del presupuesto` : '', 'var(--bad)', '💸')}
-    ${kpi('Dinero disponible', `<span class="${s.available < 0 ? 'neg' : ''}">${fmt(s.available)}</span>`, `Saldo acumulado: ${fmt(acc)}`, 'var(--good)', '👛')}
-    ${kpi('Destinado al carro', fmt(s.carAssigned), `Abonado este mes: ${fmt(s.carPaidMonth)}`, 'var(--car)', '🚗')}
-    ${kpi('Total abonado al carro', fmt(s.carTotal), s.carGoal ? `${s.carPct.toFixed(1).replace('.', ',')}% de ${fmt(s.carGoal)}` : 'Meta sin definir', 'var(--car)', '🏁')}
-    ${kpi('Me deben', fmt(s.owedPending), `Total prestado: ${fmt(s.owedTotal)}`, 'var(--violet)', '🤝')}
-    ${kpi('Ya me pagaron', fmt(s.owedReceived), `Este mes: ${fmt(s.incomeFromDebts)}`, 'var(--violet)', '✅')}
-    ${kpi('Ahorros acumulados', fmt(s.savingsTotal), `Movimiento del mes: ${fmt(s.savingsNet)}`, 'var(--info)', '🐷')}
+    ${kpi('Dinero disponible', `<span class="${s.available < 0 ? 'neg' : ''}">${money(s.available)}</span>`, `Saldo acumulado: ${fmt(acc)}`, '#2e8b57', '👛', 'comovoy')}
+    ${kpi('Destinado al carro', money(s.carAssigned), `Abonado este mes: ${fmt(s.carPaidMonth)}`, 'var(--car)', '🚗', 'carro')}
+    ${kpi('Total abonado al carro', money(s.carTotal), s.carGoal ? `${s.carPct.toFixed(1).replace('.', ',')}% de ${fmt(s.carGoal)}` : 'Meta sin definir', 'var(--car)', '🏁', 'carro')}
+    ${kpi('Me deben', money(s.owedPending), `Total prestado: ${fmt(s.owedTotal)}`, '#9c4a8f', '🤝', 'cobrar')}
+    ${kpi('Ya me pagaron', money(s.owedReceived), `Este mes: ${fmt(s.incomeFromDebts)}`, '#9c4a8f', '✅', 'cobrar')}
+    ${kpi('Ahorros acumulados', money(s.savingsTotal), `Movimiento del mes: ${fmt(s.savingsNet)}`, '#e07a5f', '🐷', 'ahorros')}
   </div>
 
   <div class="grid two section">
@@ -279,13 +307,13 @@ function renderDashboard() {
     </div>
     <div class="card"><h3>Presupuesto vs. gasto real</h3>
       ${bvr.length ? chart('cBvr', { type: 'bar', data: { labels: bvr.map(x => x.cat.name),
-        datasets: [{ label: 'Presupuesto', data: bvr.map(x => x.budget), backgroundColor: '#cfe3de', borderRadius: 6 },
-                   { label: 'Gastado', data: bvr.map(x => x.spent), backgroundColor: bvr.map(x => x.spent > x.budget ? '#d9534f' : '#2f8072'), borderRadius: 6 }] } })
+        datasets: [{ label: 'Presupuesto', data: bvr.map(x => x.budget), backgroundColor: 'rgba(232,137,154,.35)', borderRadius: 8 },
+                   { label: 'Gastado', data: bvr.map(x => x.spent), backgroundColor: bvr.map(x => x.spent > x.budget ? '#7a1626' : '#cf4256'), borderRadius: 8 }] } })
         : '<div class="empty">Define presupuestos para comparar.</div>'}
     </div>
     <div class="card"><h3>Evolución de mis ahorros</h3>
       ${chart('cSav', { type: 'line', data: { labels: months12.map(monthShort),
-        datasets: [{ label: 'Ahorro acumulado', data: months12.map(m => Calc.savingsBalance(S, null, m)), borderColor: '#4a6fb5', backgroundColor: 'rgba(74,111,181,.12)', fill: true, tension: .3 }] } })}
+        datasets: [{ label: 'Ahorro acumulado', data: months12.map(m => Calc.savingsBalance(S, null, m)), borderColor: '#e07a5f', backgroundColor: 'rgba(224,122,95,.15)', fill: true, tension: .3 }] } })}
     </div>
     <div class="card"><h3>Evolución de los pagos del carro</h3>
       ${chart('cCar', { type: 'line', data: { labels: months12.map(monthShort),
@@ -295,7 +323,7 @@ function renderDashboard() {
   </div>
   <div class="card section"><h3>Gastos de los últimos 6 meses</h3>
     ${chart('cMonths', { type: 'bar', data: { labels: months.map(monthShort),
-      datasets: [{ label: 'Gastado', data: sums.map(x => x.spent), backgroundColor: '#2f8072', borderRadius: 6 },
+      datasets: [{ label: 'Gastado', data: sums.map(x => x.spent), backgroundColor: '#cf4256', borderRadius: 8 },
                  { label: 'Presupuesto', data: sums.map(x => x.budgetTotal), type: 'line', borderColor: '#c9822b', pointRadius: 3 }] } })}
   </div>`;
 }
@@ -782,10 +810,10 @@ function renderHistorial() {
   </tbody></table></div>
   <div class="card section"><h3>Evolución financiera</h3>
     ${chart('cEvo', { type: 'bar', data: { labels: chron.map(x => monthShort(x.m)), datasets: [
-      { label: 'Ingresos', data: chron.map(x => x.s.income), backgroundColor: '#8cc5b8', borderRadius: 6 },
-      { label: 'Gastos', data: chron.map(x => x.s.spent), backgroundColor: '#e59a9a', borderRadius: 6 },
+      { label: 'Ingresos', data: chron.map(x => x.s.income), backgroundColor: 'rgba(232,137,154,.55)', borderRadius: 6 },
+      { label: 'Gastos', data: chron.map(x => x.s.spent), backgroundColor: '#a8283a', borderRadius: 6 },
       { label: 'Aportes carro', data: chron.map(x => x.s.carPaidMonth), backgroundColor: '#e8c08a', borderRadius: 6 },
-      { label: 'Saldo final', type: 'line', data: chron.map(x => x.s.available), borderColor: '#1f5f55', tension: .3 }] }, options: { scales: { y: { beginAtZero: false, ticks: { callback: shortMoney } } } } })}
+      { label: 'Saldo final', type: 'line', data: chron.map(x => x.s.available), borderColor: '#5b1a28', tension: .3 }] }, options: { scales: { y: { beginAtZero: false, ticks: { callback: shortMoney } } } } })}
   </div>
   <div class="section"><div class="section-head"><h2>Comparar meses</h2>
     <div class="btn-row"><input type="month" id="cmpA" value="${cmp.a}" class="btn"><span style="align-self:center">vs</span><input type="month" id="cmpB" value="${cmp.b}" class="btn"></div></div>
@@ -1101,6 +1129,13 @@ document.addEventListener('click', async e => {
   await ACTIONS[act](el.dataset.id, el);
 });
 document.addEventListener('change', e => { if (e.target.dataset.act === 'rf') ACTIONS.rf(null, e.target); });
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.btn, .fab, a.kpi, a.feat, .item, .bottom-nav a'); if (!el) return;
+  const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height), sp = document.createElement('span');
+  sp.className = 'ripple'; sp.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  el.style.overflow = 'hidden'; el.appendChild(sp); setTimeout(() => sp.remove(), 650);
+});
 
 /* ---------- Instalación PWA ---------- */
 let deferredInstall = null;
